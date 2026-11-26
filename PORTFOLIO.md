@@ -167,8 +167,11 @@ through `src/index.css`, where it contributes only its base reset.
 
 - One request instead of two, and 16 variables instead of 38: the payload is smaller and no secret is
   sent to the browser.
-- The 161 MB of looping video backgrounds is no longer loaded by the page. The sky is nine still
-  photographs, 3.3 MB in `public/sky/` in total.
+- The 161 MB of looping video backgrounds is gone from the repository, not just from the page:
+  `src/images/` (the videos and the old icon set, nothing importing either) is deleted, and the sky is
+  nine still photographs, 3.3 MB in `public/sky/` in total. `axios` is out of the dependencies. The
+  production bundle is byte-for-byte the same build as before the cleanup, because none of it was ever
+  loaded.
 - Verified on the current build: TypeScript compiles clean, the production build completes, the data
   self-check passes, the browser logs no console errors and no failed requests, 1440×900 and 1920×1080
   render with no page scroll, and 390×844 scrolls only inside the hours band.
@@ -180,6 +183,5 @@ through `src/index.css`, where it contributes only its base reset.
 Deliberately not planned: a 14 or 30 day forecast (the API answers seven days and the screen reads as a
 day), sunrise and sunset (cut with the card that held them), and a switch back to video for the sky.
 
-Still open: the nine `src/images/videos` files from the first version are unreferenced and should be
-dropped in a cleanup pass; `axios` is a dependency nothing imports; the old `VITE_WEATHER_APP_API_KEY`
-on Vercel is no longer read by the app.
+Still open, and outside the repository: the old `VITE_WEATHER_APP_API_KEY` is still set in the Vercel
+project's environment settings even though nothing reads it any more, so it has to be deleted there.
