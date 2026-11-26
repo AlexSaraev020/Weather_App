@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fundalurile cerului — EasyWeather</title>
+<link rel="icon" href="data:,"><!-- shortcut: empty icon, so this page does not 404 on /favicon.ico -->
+<style>
+  :root{ --bg:#0d1420; --ink:#e9f1fb; --dim:#8fa4bd; }
+  body{ margin:0; padding:28px 24px 40px; background:var(--bg); color:var(--ink);
+        font:14px/1.45 "Segoe UI",system-ui,sans-serif; }
+  h1{ font-size:20px; margin:0 0 4px; }
+  p.lead{ color:var(--dim); margin:0 0 22px; max-width:70ch; }
+  .grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(320px,1fr)); gap:18px; }
+  figure{ margin:0; border-radius:10px; overflow:hidden; background:#000; }
+  img{ display:block; width:100%; aspect-ratio:3/2; object-fit:cover; }
+  figcaption{ padding:10px 12px 12px; background:#131c28; }
+  b{ display:block; font-size:15px; }
+  .cond{ color:var(--dim); font-size:12px; letter-spacing:.07em; text-transform:uppercase; }
+  a{ color:#9ecbff; }
+  code{ color:var(--dim); font-size:12px; }
+</style>
+</head>
+<body>
+<h1>Cele 9 fundale ale cerului</h1>
+<p class="lead">
+  Pozele sunt așa cum sunt în <code>public/sky/</code>, fără vălul de culoare pe care
+  aplicația îl pune deasupra ca textul din carduri să rămână lizibil. Fiecare imagine
+  e legată de o paletă în <code>src/styles/pencil.css</code> prin
+  <code>--photo:url("/sky/&lt;tip&gt;.jpg")</code>.
+</p>
+<div class="grid">
+  <figure><img src="./clear-day.jpg" alt="clear-day"><figcaption><span class="cond">clear-day · însorit</span><b><a href="https://unsplash.com/photos/A9_IsUtjHm4">engin akyurt</a></b></figcaption></figure>
+  <figure><img src="./clear-night.jpg" alt="clear-night"><figcaption><span class="cond">clear-night · noapte senină</span><b><a href="https://unsplash.com/photos/Q_RBVFFXR_g">Jake Weirick</a></b></figcaption></figure>
+  <figure><img src="./partly.jpg" alt="partly"><figcaption><span class="cond">partly · parțial înnorat</span><b><a href="https://unsplash.com/photos/ZaCPb3xIqrg">Geri Mis</a></b></figcaption></figure>
+  <figure><img src="./overcast.jpg" alt="overcast"><figcaption><span class="cond">overcast · înnorat</span><b><a href="https://unsplash.com/photos/pbxwxwfI0B4">Anandu Vinod</a></b></figcaption></figure>
+  <figure><img src="./rain.jpg" alt="rain"><figcaption><span class="cond">rain · ploaie</span><b><a href="https://unsplash.com/photos/ZfRMc1_RUuA">Vita Leonis</a></b></figcaption></figure>
+  <figure><img src="./sleet.jpg" alt="sleet"><figcaption><span class="cond">sleet · lapoviță</span><b><a href="https://unsplash.com/photos/lIzsurhrjjo">Zhou Fang</a></b></figcaption></figure>
+  <figure><img src="./snow.jpg" alt="snow"><figcaption><span class="cond">snow · zăpadă</span><b><a href="https://unsplash.com/photos/r53rNKb_7s8">Bob Canning</a></b></figcaption></figure>
+  <figure><img src="./fog.jpg" alt="fog"><figcaption><span class="cond">fog · ceață</span><b><a href="https://unsplash.com/photos/upR8raSXvwg">Philipp</a></b></figcaption></figure>
+  <figure><img src="./thunder.jpg" alt="thunder"><figcaption><span class="cond">thunder · furtună</span><b><a href="https://unsplash.com/photos/R9L7ukhBSgs">Michal Mancewicz</a></b></figcaption></figure>
+</div>
+</body>
+</html>

@@ -1,106 +1,161 @@
-/// <reference types="vite-plugin-svgr/client" />
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { SearchInput } from '../searchInput/SearchInput'
-import { CityWeather } from '../types/types'
-import Humidity from '../../assets/humidity.svg?react'
-import { getWeather } from '../actions/FetchData'
-import { weatherSwitcher } from '../actions/OtherFunctionalities'
-import { CardDetails } from './mainPageComponents/CardDetails'
-import ArrowDown from '../../assets/arrowDown.svg?react'
+import { Place, WeatherBundle } from '../types/types'
+import { findPlaces, getWeatherBundle } from '../actions/FetchData'
+import { conditionKey, LABEL } from '../actions/wmo'
+import { isNight } from '../actions/display'
+import { Hero, MiniMap, Where } from './mainPageComponents/Overlays'
+import { HoursBand, WeekRail } from './mainPageComponents/Forecast'
+import { Glyph } from '../pencil/icons'
+import { Sky } from '../pencil/Sky'
+import { useOutlines } from '../pencil/sketch'
+
+/* The graphite wobble: every drawn line in the app points at one of these two
+   filters, and a hovered panel swaps to the heavier one. */
+const PenFilters = () => (
+    <svg width="0" height="0" aria-hidden="true" focusable="false" style={{ position: 'absolute' }}>
+        <filter id="pw" x="-25%" y="-25%" width="150%" height="150%">
+            <feTurbulence type="fractalNoise" baseFrequency="0.026" numOctaves="3" seed="7" result="n" />
+            <feDisplacementMap in="SourceGraphic" in2="n" scale="2.6" xChannelSelector="R" yChannelSelector="G" />
+        </filter>
+        <filter id="pw2" x="-25%" y="-25%" width="150%" height="150%">
+            <feTurbulence type="fractalNoise" baseFrequency="0.022" numOctaves="3" seed="19" result="n" />
+            <feDisplacementMap in="SourceGraphic" in2="n" scale="5" xChannelSelector="R" yChannelSelector="G" />
+        </filter>
+    </svg>
+)
+
+const block = (n: number) => <div className="sk" style={{ height: n }} />
+
+/* Same grid areas and the same inner structure as the loaded sheet, with heights
+   measured off the real thing at phone width (hero 18/76/43/28/79, a day row 38,
+   an hour cell 104), so filling in does not move the page. */
+const Skeleton = () => (<>
+    <div className="hero" aria-hidden="true">{block(18)}{block(76)}{block(43)}{block(28)}{block(79)}</div>
+    <div className="find" aria-hidden="true">{block(70)}{block(52)}</div>
+    <div className="sk map" aria-hidden="true" />
+    <div className="rail" style={{ padding: 'var(--sp-3) var(--sp-4)' }} aria-hidden="true">{block(25)}<div className="daily">{Array.from({ length: 7 }, (_, i) => <div key={i} className="sk" style={{ height: 38 }} />)}</div></div>
+    <div className="hours" style={{ padding: 'var(--sp-3) var(--sp-4)' }} aria-hidden="true">{block(25)}<div className="hourly">{Array.from({ length: 24 }, (_, i) => <div key={i} className="sk" />)}</div><div className="sk sk-legend" /></div>
+</>)
 
 export const MainPage = () => {
 
-    const today = new Date();
-    const day = today.getDate()
-    const month = today.getMonth() + 1;
-    const year = today.getFullYear();
+    const [city, setCity] = useState<string>('')
+    const [bundle, setBundle] = useState<WeatherBundle | undefined>(undefined)
+    const [suggests, setSuggests] = useState<Place[]>([])
+    const [active, setActive] = useState<number>(-1)
+    const [error, setError] = useState<string | undefined>(undefined)
+    const [busy, setBusy] = useState<boolean>(false)
+    const app = useRef<HTMLDivElement>(null)
+    // picking a suggestion rewrites the field, and that must not open the
+    // dropdown again with the name just chosen
+    const picked = useRef<string>('')
 
-    const [city, setSearchedCity] = useState<string>('bucharest')
-    const [weather, setWeather] = useState<CityWeather | undefined>(undefined)
-    const [icon, setIcon] = useState<string | undefined>(undefined)
-    const [videoBackground, setVideoBackground] = useState<string | undefined>(undefined)
-    const [tempColor, setTempColor] = useState<string | undefined>(undefined)
-    const [details, showDetails] = useState<boolean>(false)
-    const [sunrise, setSunrise] = useState<string | undefined>(undefined)
-    const [sunset, setSunset] = useState<string | undefined>(undefined)
-    const [cardColor, setCardColor] = useState<string | undefined>(undefined)
+    const close = () => { setSuggests([]); setActive(-1) }
 
-
-    const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
-        e.preventDefault();
-        await getWeather({ city, setWeather })
+    const run = async (name: string, pick?: Place) => {
+        setBusy(true)
+        setError(undefined)
+        close()
+        try {
+            if (pick) {
+                picked.current = pick.name
+                setCity(pick.name)
+                setBundle(await getWeatherBundle(pick))
+                return
+            }
+            const places = await findPlaces(name)
+            if (!places.length) {
+                setError(`No place matches “${name}”. Check the spelling or try a shorter name.`)
+                return
+            }
+            // the geocoder's first hit is the place
+            setBundle(await getWeatherBundle(places[0]))
+        } catch (e) {
+            setError((e as Error).message)
+        } finally {
+            setBusy(false)
+        }
     }
 
+    useEffect(() => { run('bucharest') }, [])
+
+    /* "buch" → Bucharest, Bucharest Clinceni, Băneasa Airport… straight from
+       the same keyless geocoder the search already uses. */
     useEffect(() => {
-        const setDefaultCity = async () => {
-            await getWeather({ city, setWeather })
-        }
-        setDefaultCity()
-    }, [])
+        const q = city.trim()
+        if (q.length < 2 || q === picked.current) { setSuggests([]); setActive(-1); return }
+        const t = setTimeout(async () => {
+            try { setSuggests((await findPlaces(q)).slice(0, 6)) } catch { setSuggests([]) }
+        }, 180)
+        return () => clearTimeout(t)
+    }, [city])
 
-    useEffect(() => {
-        weatherSwitcher({ weather, setIcon, setVideoBackground,setCardColor })
-        if (weather) {
-            if (weather.main.temp > 34) {
-                setTempColor('text-red-500')
-            } else if (weather.main.temp > 30) {
-                setTempColor('text-orange-500')
-            } else if (weather.main.temp > 25) {
-                setTempColor('text-orange-300')
-            } else if (weather.main.temp > 18) {
-                setTempColor('text-white')
-            } else if (weather.main.temp > 10) {
-                setTempColor('text-sky-300')
-            } else if (weather.main.temp > 0) {
-                setTempColor('text-sky-500')
-            } else if (weather.main.temp < 0) {
-                setTempColor('text-sky-500')
-            }
-        }
-        if (weather) {
-            const sunrise = new Date((weather.sys.sunrise + weather.timezone) * 1000)
-            const sunSet = new Date((weather.sys.sunset + weather.timezone) * 1000)
-            setSunrise(sunrise.toLocaleTimeString())
-            setSunset(sunSet.toLocaleTimeString())
-        }
-        console.log(weather)
-    }, [weather]);
+    useOutlines(app, [bundle, busy])
 
+    const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+        e.preventDefault();
+        run(city.trim())
+    }
 
+    const handleKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
+        if (!suggests.length) return
+        if (e.key === 'ArrowDown') { e.preventDefault(); setActive(a => (a + 1) % suggests.length) }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); setActive(a => (a - 1 + suggests.length) % suggests.length) }
+        else if (e.key === 'Escape') close()
+        else if (e.key === 'Enter' && active >= 0) { e.preventDefault(); run(suggests[active].name, suggests[active]) }
+    }
 
+    const night = bundle ? isNight(bundle.current.time) : false
+    const key = bundle ? conditionKey(bundle.current.code, night) : 'overcast'
 
     return (
-        <div className="w-full h-full flex items-center relative justify-center">
-            <video autoPlay playsInline controls={false} style={{ pointerEvents: 'none' }} muted loop src={videoBackground} className="absolute inset-0 z-0 w-full h-full object-cover" />
-            <div className="bg-black/40 space-y-14 text-white w-full h-full z-10 flex flex-col items-center justify-center p-3 sm:p-4">
-                {weather && (
-                    <div className={`pb-10 sm:pb-0 sm:pl-24 relative w-full sm:w-7/12 md:w-8/12 lg:w-6/12 xl:w-5/12 2xl:w-4/12 ${details ? 'max-h-screen' : 'max-h-64 sm:max-h-96'} flex justify-center bg-gradient-to-br  ${cardColor} border-2 backdrop-blur-xl rounded-lg shadow-lg hover:scale-105 transition-all duration-500 animate-fadeIn ease-in-out`}>
-                        <div className="flex order-2 p-4 w-10/12 relative flex-col items-start z-20 justify-center font-semibold">
-                            <div className="text-5xl sm:text-7xl md:text-8xl flex">
-                                <h2 className={`${tempColor}`}>
-                                    {Math.trunc(weather.main.temp)}
-                                </h2>
-                                <h2 className="text-3xl sm:text-6xl md:text-7xl font-normal">°C</h2>
-                            </div>
-                            <div className="text-md sm:text-xl md:text-2xl flex items-center">
-                                <Humidity className="fill-sky-400 w-5 sm:w-6 md:w-7" /> {weather.main.humidity}%&nbsp;<h2 className='text-sky-400'>| {weather.weather[0].main}</h2>
-                            </div>
-                            <div className="text-xl sm:text-4xl md:text-5xl z-10 font-mono font-bold">{weather.name}</div>
-                            <h2 className="font-mono text-sm sm:text-xl font-semibold bottom-2">{day}/{month}/{year}</h2>
-                            <button onClick={() => showDetails(!details)} className='text-xl items-center space-x-1 text-gray-200 flex py-2'>
-                                <h2>
-                                    More Details
-                                </h2>
-                                <ArrowDown className='fill-white w-7' />
-                            </button>
-                            <CardDetails sunrise={sunrise} sunset={sunset} weather={weather} details={details} />
-                        </div>
-                            <img src={icon} alt="" className="w-32 sm:w-56 md:w-60 right-0 sm:-left-24 -bottom-10 absolute z-0" />
-                    </div>
-                )}
-                <SearchInput handleSubmit={handleSubmit} cardColor={cardColor} setSearchedCity={setSearchedCity} />
-            </div>
-        </div>
+        <div className="app" ref={app} data-condition={key}>
+            <Sky />
+            <PenFilters />
 
+            {busy && <Skeleton />}
+
+            {bundle && !busy && (<>
+                <Hero bundle={bundle} label={LABEL[key]} icon={<Glyph name={key} size={24} />} />
+
+                <header className="find">
+                    <Where bundle={bundle} />
+                    {/* the dropdown hangs off the pill, so it and the pill share one
+                        positioned wrapper instead of the whole find block */}
+                    <div className="searchbox">
+                        <SearchInput city={city} setCity={setCity} handleSubmit={handleSubmit}
+                            onKeyDown={handleKey} open={suggests.length > 0} />
+                        {suggests.length > 0 && (
+                            <ul className="suggests" role="listbox" id="suggests" aria-label="Places matching your typing">
+                                {suggests.map((p, i) => (
+                                    <li key={p.id} id={`sug-${p.id}`} role="option" aria-selected={i === active}
+                                        className={i === active ? 'on' : ''}
+                                        onMouseEnter={() => setActive(i)}
+                                        onClick={() => run(p.name, p)}>
+                                        <span className="s-name">{p.name}</span>
+                                        <span className="s-sub">{[p.region, p.country].filter(Boolean).join(', ')}</span>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                    </div>
+                    {error && <p className="err" id="qerr" role="alert">{error}</p>}
+                </header>
+
+                <MiniMap place={bundle.place} />
+
+                <WeekRail bundle={bundle} />
+
+                <HoursBand bundle={bundle} />
+            </>)}
+
+            {!bundle && !busy && (
+                <section className="empty">
+                    <h2>No place matches that</h2>
+                    <p>{error ?? 'Search for a city above.'}</p>
+                </section>
+            )}
+        </div>
     )
 }

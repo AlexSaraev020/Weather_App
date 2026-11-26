@@ -1,0 +1,348 @@
+/* The live-colour design from OpenDesign: the sky is the background, colour comes
+   from the weather, and the pencil survives only as linework — card outlines,
+   underlines, notes and icons are drawn strokes over solid coloured fills.
+
+   Colour is not hand-placed: a [data-condition] attribute on .app swaps every
+   custom property at once (see actions/wmo.ts for which code lands on which key). */
+
+@layer od-layout {
+  [hidden]:not([hidden="until-found" i]) { display: none !important; }
+
+  /* only the three layout helpers this app actually renders are kept */
+  .od-icon { display: inline-block; inline-size: var(--od-icon-size, 1em); block-size: var(--od-icon-size, 1em); flex: none; }
+
+  .od-truncate { display: block; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .od-nowrap  { white-space: nowrap; }
+}
+
+:root{
+  --font-display:"Bahnschrift","DIN Alternate","Avenir Next Condensed","Segoe UI Variable Display",system-ui,sans-serif;
+  --font-body:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,"Helvetica Neue",sans-serif;
+  --font-hand:"Segoe Print","Bradley Hand","Marker Felt","Comic Sans MS",cursive;
+  --font-num:"Bahnschrift SemiBold Condensed","DIN Alternate",ui-monospace,Consolas,monospace;
+
+  --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:24px; --sp-6:32px;
+  --r-card:10px; --r-inner:4px;
+  --z-sky:0; --z-app:1; --z-suggest:2;
+  --ease:cubic-bezier(.22,.85,.28,1);
+}
+
+/* nine condition palettes — one line each, swapping sky, glow, accent, numerals,
+   card tint, text and the pencil colour together */
+.app[data-condition="clear-day"]{  --sky1:#1e6fd0; --sky2:#2f8ae2; --sky3:#083a78; --glow:#ffb43d; --accent:#ffcf4d; --num:#ffe08a; --card:rgba(7,30,66,.66); --text:#f4f8ff; --dim:#c6d8ef; --pencil:#f2f6ff; --photo:url("/sky/clear-day.jpg"); --px:2%; --py:.3%; --pd:34s; }
+.app[data-condition="clear-night"]{--sky1:#1d2c60; --sky2:#131e42; --sky3:#060a1c; --glow:#a8c0ea; --accent:#cfe0ff; --num:#e3ecff; --card:rgba(10,16,38,.70); --text:#f1f5ff; --dim:#b6c6e6; --pencil:#e8eefc; --photo:url("/sky/clear-night.jpg"); --px:.7%; --py:.25%; --pd:95s; }
+.app[data-condition="partly"]{     --sky1:#2a7ac2; --sky2:#4c9ad4; --sky3:#0e4a86; --glow:#ffc45c; --accent:#ffd166; --num:#ffe2a0; --card:rgba(8,32,64,.62); --text:#f6f9ff; --dim:#c8d9ee; --pencil:#f2f6ff; --photo:url("/sky/partly.jpg"); --px:1.7%; --py:.5%; --pd:42s; }
+.app[data-condition="overcast"]{   --sky1:#75849a; --sky2:#4d5c70; --sky3:#242d38; --glow:#c8d2de; --accent:#dbe4ee; --num:#f2f6fb; --card:rgba(22,29,39,.66); --text:#f3f6fa; --dim:#bcc8d6; --pencil:#eef3f8; --photo:url("/sky/overcast.jpg"); --px:1.2%; --py:.9%; --pd:58s; }
+.app[data-condition="rain"]{       --sky1:#0f6f78; --sky2:#12527f; --sky3:#062544; --glow:#5fd8d0; --accent:#7fe6df; --num:#b8f2ec; --card:rgba(4,24,42,.68); --text:#f1f8fb; --dim:#b4cfdc; --pencil:#eaf6f8; --photo:url("/sky/rain.jpg"); --px:1.1%; --py:1.4%; --pd:30s; }
+.app[data-condition="sleet"]{      --sky1:#2f6f96; --sky2:#1d4f77; --sky3:#0a2440; --glow:#9fd8e8; --accent:#bfe8f2; --num:#d8f1f8; --card:rgba(8,26,44,.70); --text:#f2f8fb; --dim:#b2cadd; --pencil:#e9f5f9; --photo:url("/sky/sleet.jpg"); --px:1.3%; --py:1.1%; --pd:33s; }
+.app[data-condition="snow"]{       --sky1:#eaf2fb; --sky2:#c2d7ea; --sky3:#8fabc9; --glow:#ffffff; --accent:#2f6fa8; --num:#12304e; --card:rgba(255,255,255,.74); --text:#122030; --dim:#41546a; --pencil:#22374d; --photo:url("/sky/snow.jpg"); --px:.6%; --py:.5%; --pd:72s; }
+.app[data-condition="fog"]{        --sky1:#c8c5d6; --sky2:#a09db4; --sky3:#74728a; --glow:#e6e4ee; --accent:#3b3957; --num:#1c1a2c; --card:rgba(255,255,255,.68); --text:#1a1926; --dim:#454356; --pencil:#2a2838; --photo:url("/sky/fog.jpg"); --px:2.4%; --py:.2%; --pd:52s; }
+.app[data-condition="thunder"]{    --sky1:#312e6b; --sky2:#1a1f45; --sky3:#080a1e; --glow:#8f7bff; --accent:#ffd166; --num:#ffe08a; --card:rgba(12,14,36,.72); --text:#f4f5ff; --dim:#c0c2e2; --pencil:#efe9ff; --photo:url("/sky/thunder.jpg"); --px:1.5%; --py:.7%; --pd:38s; }
+
+*,*::before,*::after{ box-sizing:border-box; }
+html,body{ margin:0; padding:0; }
+body{
+  font-family:var(--font-body); font-size:16px; line-height:1.55;
+  background:#0b1a2e; color:var(--text,#f4f8ff); overflow-x:hidden;
+  -webkit-font-smoothing:antialiased;
+}
+.sr{ position:absolute; width:1px; height:1px; margin:-1px; padding:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+
+/* ============ shell ============ */
+/* Four things on the sheet: the number, the place + search + map, the week, the
+   hours. The fifth cell is left empty on purpose — there the sky is allowed to
+   stay just a sky. Rows are auto / 1fr / auto, so the height left over after the
+   panels lands in that cell instead of stretching the panels. */
+.app{ position:relative; height:100dvh; padding:var(--sp-5) var(--sp-6); display:grid;
+  grid-template-columns:minmax(360px,30%) minmax(0,1fr);
+  grid-template-rows:auto 1fr auto;
+  grid-template-areas:"hero find" "rail open" "hours hours"; gap:var(--sp-4); }
+.app > :not(.sky){ position:relative; z-index:var(--z-app); }
+.hero{ grid-area:hero; } .find{ grid-area:find; } .rail{ grid-area:rail; }
+.hours{ grid-area:hours; }
+
+/* ============ the sky ============ */
+.sky{ position:fixed; inset:0; z-index:var(--z-sky); overflow:hidden; pointer-events:none; }
+.layer{ position:absolute; inset:0; display:none; }
+.grad{ display:block; background:radial-gradient(140% 96% at 50% -8%, var(--sky1) 0%, var(--sky2) 44%, var(--sky3) 100%); }
+/* one real photograph per condition, picked by hand from Unsplash (see
+   public/sky/CREDITS.md). It sits over .grad, so a failed image still leaves a
+   coloured sky. .photo::after washes it with the palette's own card colour —
+   that is what keeps the card text readable over a busy sky. */
+/* the photograph itself drifts: a slow Ken Burns pan, so it reads as a live sky
+   instead of a still frame. --px/--py/--pd are set per condition, so clear-day
+   slides sideways like moving cloud, rain creeps downward, fog sways, night
+   barely moves. scale(1.09) is the slack that keeps the translate from ever
+   exposing an edge of the viewport. Only transform animates -> no layout work. */
+@keyframes skyDrift{
+  from{ transform:scale(1.09) translate3d(calc(var(--px,1.4%) * -1), calc(var(--py,.8%) * -1), 0) }
+  to{ transform:scale(1.09) translate3d(var(--px,1.4%), var(--py,.8%), 0) } }
+.photo{ display:block; background:var(--photo) center/cover no-repeat; filter:saturate(1.08) contrast(1.02);
+  animation:skyDrift var(--pd,44s) ease-in-out infinite alternate; }
+.photo::after{ content:""; position:absolute; inset:0; background:var(--card); opacity:.44; }
+/* snow and fog are already pale photographs; washing them with the white card
+   colour again turns them into flat paper, so they get a lighter veil. */
+.app[data-condition="snow"] .photo::after, .app[data-condition="fog"] .photo::after{ opacity:.30; }
+/* Panels are linework now, so the ground under the text has to do the work a fill
+   used to do: the sky darkens where the words live (left column, bottom band) and
+   stays open in the middle. --card is used instead of a sky colour because it
+   already knows which palettes are dark and which are pale. */
+.scrim{ display:block; background:
+  linear-gradient(102deg, color-mix(in srgb, var(--card) 92%, transparent) 0%, transparent 48%),
+  linear-gradient(to top, color-mix(in srgb, var(--card) 96%, transparent) 0%, transparent 44%); }
+.vignette{ display:block; background:radial-gradient(120% 80% at 50% 40%, transparent 40%, rgba(0,0,0,.34) 100%); }
+.grain{ display:block; opacity:.16; mix-blend-mode:overlay;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/></filter><rect width='120' height='120' filter='url(%23n)'/></svg>"); }
+
+.sun{ position:absolute; inset:0; }
+.sun-glow{ position:absolute; left:70%; top:10%; width:min(46vw,520px); aspect-ratio:1; translate:-50% 0; border-radius:50%;
+  background:radial-gradient(circle, var(--glow) 0%, rgba(255,190,80,.34) 34%, transparent 68%);
+  animation:pulse 7s ease-in-out infinite alternate; }
+.sun-core{ position:absolute; left:70%; top:10%; width:min(13vw,132px); aspect-ratio:1; translate:-50% -50%; border-radius:50%;
+  background:radial-gradient(circle at 38% 34%, #fff3c9, var(--accent) 62%, #f0a52e 100%);
+  box-shadow:0 0 60px 18px rgba(255,190,80,.45); }
+.sun-rays{ position:absolute; left:70%; top:10%; width:min(40vw,460px); aspect-ratio:1; translate:-50% -50%; overflow:visible; }
+.sun-rays g{ animation:spin 74s linear infinite; transform-origin:0 0; }
+@keyframes spin{ to{ rotate:360deg; } }
+@keyframes pulse{ from{ opacity:.62; scale:.96; } to{ opacity:1; scale:1.06; } }
+
+.moon{ position:absolute; left:74%; top:12%; width:min(11vw,110px); aspect-ratio:1; translate:-50% -50%; border-radius:50%;
+  background:radial-gradient(circle at 62% 38%, #f6f9ff, #cfdcf5 60%, #9fb2d6 100%);
+  box-shadow:0 0 46px 14px rgba(190,214,255,.34); }
+.moon::after{ content:""; position:absolute; inset:0; border-radius:50%; background:radial-gradient(circle at 22% 30%, var(--sky2) 0 42%, transparent 43%); }
+.stars{ position:absolute; inset:0; }
+.star{ position:absolute; width:3px; height:3px; border-radius:50%; background:#eaf1ff; opacity:.7;
+  animation:twinkle var(--d,4s) ease-in-out infinite alternate; animation-delay:var(--dl,0s); }
+@keyframes twinkle{ from{ opacity:.12; scale:.7; } to{ opacity:.95; scale:1.15; } }
+
+.clouds{ position:absolute; inset:0; }
+.cloud{ position:absolute; left:0; width:var(--w,420px); height:var(--h,120px); border-radius:50%;
+  background:radial-gradient(ellipse at 50% 50%, var(--cl,rgba(255,255,255,.55)) 0%, rgba(255,255,255,.16) 52%, transparent 72%);
+  filter:blur(2px); animation:drift var(--t,90s) linear infinite; animation-delay:var(--dl,0s); }
+@keyframes drift{ from{ transform:translateX(-45vw); } to{ transform:translateX(125vw); } }
+.dim-top{ position:absolute; inset:0; background:linear-gradient(180deg, rgba(16,22,30,.55) 0%, rgba(16,22,30,.18) 34%, transparent 62%); }
+
+/* individual drops, not a sheet of stripes: a sheet covered the whole screen
+   and read as noise. The slant comes from the horizontal drift. */
+.rain i{ position:absolute; top:-4%; width:1.5px; height:var(--h,16px); border-radius:1px;
+  background:linear-gradient(180deg, transparent, var(--drop,rgba(206,236,255,.8)));
+  animation:rainfall var(--t,1.1s) linear infinite; animation-delay:var(--dl,0s); }
+@keyframes rainfall{ from{ transform:translate3d(0,-8vh,0) } to{ transform:translate3d(-4vw,108vh,0) } }
+.sheen{ position:absolute; inset:auto 0 0 0; height:26%;
+  background:linear-gradient(180deg, transparent, rgba(150,220,255,.20) 55%, rgba(190,240,255,.30));
+  animation:sheen 6s ease-in-out infinite alternate; }
+@keyframes sheen{ from{ opacity:.45; } to{ opacity:.95; } }
+
+.flake{ position:absolute; top:-6%; width:var(--s,7px); height:var(--s,7px); border-radius:50%;
+  background:rgba(255,255,255,.92); box-shadow:0 0 6px rgba(255,255,255,.7);
+  animation:snowfall var(--t,14s) linear infinite; animation-delay:var(--dl,0s); }
+@keyframes snowfall{
+  0%{ transform:translate3d(0,-8vh,0); opacity:0; }
+  8%{ opacity:.95; }
+  50%{ transform:translate3d(var(--x,26px),46vh,0); }
+  100%{ transform:translate3d(calc(var(--x,26px) * -1),104vh,0); opacity:.15; } }
+
+.fog i{ position:absolute; left:-30%; width:160%; height:var(--h,180px); top:var(--y,20%);
+  background:linear-gradient(90deg, transparent, var(--f,rgba(255,255,255,.42)) 30%, rgba(255,255,255,.10) 62%, transparent);
+  filter:blur(14px); animation:veil var(--t,34s) ease-in-out infinite alternate; animation-delay:var(--dl,0s); }
+@keyframes veil{ from{ transform:translateX(-12%); } to{ transform:translateX(14%); } }
+
+.flash{ background:radial-gradient(120% 80% at 62% 18%, rgba(232,226,255,.92), rgba(150,130,255,.35) 40%, transparent 72%);
+  opacity:0; animation:strike 9s linear infinite; }
+@keyframes strike{
+  0%,92%{ opacity:0; } 92.6%{ opacity:.72; } 93.4%{ opacity:.10; }
+  94.2%{ opacity:.86; } 95.4%{ opacity:.18; } 96.6%{ opacity:.42; } 98%{ opacity:0; } 100%{ opacity:0; } }
+
+/* which layers belong to which condition */
+.app[data-condition="clear-day"] .sun,
+.app[data-condition="partly"] .sun,
+.app[data-condition="clear-night"] .moon,
+.app[data-condition="clear-night"] .stars,
+.app[data-condition="partly"] .clouds,
+.app[data-condition="overcast"] .clouds,
+.app[data-condition="overcast"] .dim-top,
+.app[data-condition="rain"] .clouds,
+.app[data-condition="rain"] .rain,
+.app[data-condition="rain"] .sheen,
+.app[data-condition="sleet"] .clouds,
+.app[data-condition="sleet"] .rain,
+.app[data-condition="sleet"] .snowfield,
+.app[data-condition="snow"] .clouds,
+.app[data-condition="snow"] .snowfield,
+.app[data-condition="fog"] .fog,
+.app[data-condition="thunder"] .clouds,
+.app[data-condition="thunder"] .rain,
+.app[data-condition="thunder"] .flash{ display:block; }
+.app[data-condition="fog"] .dim-top{ display:block; }
+.app[data-condition="clear-night"] .dim-top{ display:block; }
+
+/* ============ panels: linework, almost no fill ============ */
+/* first, so a panel that is also something else (the search pill) keeps its own
+   padding and fill while still getting the drawn outline */
+.card{ position:relative; overflow:visible; min-width:0; padding:var(--sp-3) var(--sp-4);
+  border-radius:var(--r-card); background:color-mix(in srgb, var(--card) 38%, transparent); color:var(--text); }
+.card h2{ margin:0 0 var(--sp-2); font-family:var(--font-display); font-weight:600; font-size:16px; letter-spacing:.01em; color:var(--dim); }
+.pencil-outline{ position:absolute; inset:0; width:100%; height:100%; overflow:visible; pointer-events:none; }
+.pencil-outline g{ filter:url(#pw); }
+.card:hover .pencil-outline g{ filter:url(#pw2); }
+
+/* ============ the place and the search, top right ============ */
+.find{ position:relative; justify-self:end; align-self:start; width:min(430px,100%); min-width:0;
+  display:grid; grid-template-columns:minmax(0,1fr); gap:var(--sp-2); }
+/* .app > :not(.sky) gives every block z-index 1, so the dropdown has to beat the
+   rail and the hours band or it paints under them. */
+.app > .find{ z-index:4; }
+
+.where{ display:grid; gap:2px; justify-items:end; text-align:right; }
+.city{ display:flex; align-items:center; gap:var(--sp-2); margin:0; min-width:0;
+  font-family:var(--font-display); font-weight:600; font-size:34px; line-height:1.05; letter-spacing:-.02em; color:var(--text); }
+.city .od-icon{ color:var(--accent); flex:none; }
+.underline{ display:block; width:min(220px,86%); height:10px; overflow:visible; }
+.underline path{ fill:none; stroke:var(--accent); stroke-width:2.2; stroke-linecap:round; filter:url(#pw); }
+.kicker{ margin:0; font-size:13px; letter-spacing:.02em; color:var(--dim); }
+
+.searchbox{ position:relative; }
+/* the pill is a panel like every other one: the palette's own veil, the drawn
+   contour in --pencil (which a white fill used to swallow), no browser shadow */
+.search{ position:relative; display:flex; align-items:center; gap:var(--sp-2); height:52px; width:100%;
+  padding:0 var(--sp-3); border-radius:var(--r-card);
+  background:color-mix(in srgb, var(--card) 62%, transparent); color:var(--text);
+  transition:background 180ms var(--ease), transform 180ms var(--ease); }
+.search .mag{ color:var(--accent); flex:none; }
+.search label{ font-family:var(--font-hand); font-size:14px; letter-spacing:.02em; color:var(--dim); flex:none; }
+.search input{ flex:1 1 0; min-width:0; border:0; background:transparent; color:var(--text); caret-color:var(--accent);
+  font-family:var(--font-body); font-size:17px; padding:0; height:100%; }
+.search input::placeholder{ color:var(--dim); }
+.search input:focus{ outline:none; }
+.search:hover{ background:color-mix(in srgb, var(--card) 74%, transparent); }
+.search:focus-within{ background:color-mix(in srgb, var(--card) 80%, transparent);
+  box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 55%, transparent); transform:translateY(-1px); }
+.search button{ flex:none; height:38px; padding:0 var(--sp-3); cursor:pointer; border-radius:var(--r-inner);
+  border:1.5px solid color-mix(in srgb, var(--pencil) 62%, transparent); background:transparent; color:var(--text);
+  font:600 13px/1 var(--font-body); letter-spacing:.02em;
+  transition:background 180ms var(--ease), border-color 180ms var(--ease), transform 180ms var(--ease); }
+.search button:hover{ background:color-mix(in srgb, var(--accent) 24%, transparent); border-color:var(--accent); }
+.search button:active{ transform:scale(.98); }
+.search button:focus-visible{ outline:3px solid var(--accent); outline-offset:3px; }
+
+/* the suggestion list floats: it never changes the height of a grid track, so
+   opening it cannot push the page into scrolling */
+.suggests{ position:absolute; top:calc(100% + 4px); left:0; width:100%; z-index:var(--z-suggest);
+  margin:0; padding:6px; list-style:none; display:grid; gap:2px; color:var(--text);
+  background:color-mix(in srgb, var(--card) 88%, transparent); border-radius:var(--r-card);
+  border:1.5px solid color-mix(in srgb, var(--pencil) 34%, transparent); }
+.suggests li{ display:flex; align-items:baseline; gap:var(--sp-2); padding:8px 10px; border-radius:var(--r-inner); cursor:pointer; }
+.suggests li .s-name{ font:600 15px/1.2 var(--font-body); }
+.suggests li .s-sub{ font:400 11px/1.2 var(--font-body); color:var(--dim); }
+.suggests li.on, .suggests li:hover{ background:color-mix(in srgb, var(--accent) 20%, transparent); }
+
+/* ============ the hero: the number, then the few numbers under it ============ */
+.hero{ align-self:start; min-width:0; display:grid; gap:var(--sp-2); }
+.when{ margin:0; font:500 14px/1.3 var(--font-body); letter-spacing:.05em; color:var(--dim); }
+.temp-wrap{ display:inline-flex; align-items:flex-start; gap:6px; width:fit-content; padding:2px 14px 6px 6px; }
+.temp{ font-family:var(--font-num); font-weight:600; font-size:clamp(76px,8vw,124px); line-height:.9; letter-spacing:-.035em;
+  color:var(--num); font-variant-numeric:tabular-nums; text-shadow:0 0 34px color-mix(in srgb, var(--glow) 42%, transparent); }
+.deg{ font-family:var(--font-num); font-weight:600; font-size:clamp(22px,2.4vw,34px); line-height:1; color:var(--dim); margin-top:10px; }
+.condline{ display:flex; align-items:center; gap:var(--sp-2); margin:0; font-family:var(--font-display); font-weight:600;
+  font-size:28px; letter-spacing:-.01em; color:var(--text); }
+.condline .od-icon{ color:var(--accent); }
+.feels{ margin:0; font-size:17px; color:var(--dim); }
+.feels b{ font-family:var(--font-num); font-weight:600; color:var(--text); }
+/* the short facts sit bare on the sky, split by drawn hairlines instead of boxes */
+.stats{ display:flex; flex-wrap:wrap; gap:0 var(--sp-3); margin:0; padding:0; list-style:none; }
+.stats li{ display:flex; align-items:baseline; gap:6px; padding-right:var(--sp-3);
+  border-right:1px solid color-mix(in srgb, var(--pencil) 26%, transparent); }
+.stats li:last-child{ border-right:0; padding-right:0; }
+.stats span{ font-size:13px; letter-spacing:.02em; color:var(--dim); }
+.stats b{ font-family:var(--font-num); font-weight:600; font-size:17px; font-variant-numeric:tabular-nums; color:var(--text); }
+
+/* ============ the week, as a rail ============ */
+.rail{ align-self:start; min-width:0; display:grid; gap:var(--sp-2); }
+.daily{ display:grid; gap:2px; }
+.drow{ display:flex; align-items:center; gap:var(--sp-2); padding:3px var(--sp-2); border-radius:var(--r-inner); }
+.drow:first-child{ background:color-mix(in srgb, var(--accent) 14%, transparent); }
+.drow:hover{ background:rgba(255,255,255,.09); }
+.d-day{ flex:none; width:58px; font:500 13px/1.3 var(--font-body); color:var(--text); }
+.d-day small{ display:block; font-size:11px; color:var(--dim); letter-spacing:.03em; }
+.rail .od-icon{ color:var(--accent); flex:none; }
+.d-lab{ flex:1 1 0; font-size:13px; color:var(--dim); overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.d-lo,.d-hi{ flex:none; font:600 14px/1 var(--font-num); font-variant-numeric:tabular-nums; }
+.d-bar{ flex:1 1 0; min-width:44px; position:relative; height:7px; border-radius:4px; background:color-mix(in srgb, var(--pencil) 16%, transparent); }
+.d-bar i{ position:absolute; top:0; bottom:0; left:0; width:100%; border-radius:4px;
+  background:linear-gradient(90deg, var(--cold,#7fb2e8), var(--hot,#ffb45c));
+  animation:grow 460ms var(--ease) calc(120ms + var(--i,0) * 45ms) both; }
+/* the 100% keyframe is left implicit: it lands on the width the row itself sets */
+@keyframes grow{ from{ width:0 } }
+
+/* ============ the hours, one band across the bottom ============ */
+/* an hour keeps a fixed width and the band scrolls inside its own card, so a
+   narrow screen never squashes the numbers */
+.hours{ display:grid; gap:var(--sp-2); min-width:0; }
+.hourly:focus-visible{ outline:3px solid var(--accent); outline-offset:2px; border-radius:var(--r-inner); }
+/* the strip's scrollbar belongs to the sheet: graphite on the panel's own veil,
+   in the palette colour of whatever sky is showing. Chrome and Firefox read the
+   two standard properties; the ::-webkit rules are what Safari gets instead. */
+.hourly{ scrollbar-width:thin; scrollbar-color:color-mix(in srgb, var(--pencil) 52%, transparent) transparent;
+  display:grid; grid-template-columns:repeat(24,100px); grid-template-rows:104px; gap:var(--sp-2);
+  overflow-x:auto; scroll-snap-type:x proximity; contain:paint; }
+.hourly::-webkit-scrollbar{ height:8px; }
+.hourly::-webkit-scrollbar-track{ background:color-mix(in srgb, var(--card) 26%, transparent); border-radius:4px; }
+.hourly::-webkit-scrollbar-thumb{ background:color-mix(in srgb, var(--pencil) 55%, transparent); border-radius:4px; }
+.hourly::-webkit-scrollbar-thumb:hover{ background:var(--pencil); }
+.hcell{ display:grid; grid-template-rows:auto auto auto auto; justify-items:center; align-content:center; gap:3px;
+  border-radius:var(--r-inner); padding:var(--sp-1) 2px; scroll-snap-align:start; }
+.hcell:hover{ background:rgba(255,255,255,.09); }
+.hcell .h-t{ font:500 13px/1.2 var(--font-num); letter-spacing:.03em; color:var(--dim); }
+.hcell .od-icon{ color:var(--accent); }
+.hcell .h-temp{ font:600 24px/1.1 var(--font-num); font-variant-numeric:tabular-nums; }
+.hcell .h-pop{ font:500 13px/1.2 var(--font-num); color:var(--dim); }
+.hlegend{ display:flex; flex-wrap:wrap; gap:var(--sp-3); margin:0; font-size:12px; letter-spacing:.03em; color:var(--dim); }
+
+/* the map is exactly as wide as the pill above it */
+.sk-legend{ height:17px; }
+/* the map sits in the cell that is left over under the search and grows down to
+   the height the week rail already claims, so it costs the sheet no extra rows */
+.map{ grid-area:open; justify-self:end; align-self:stretch; width:min(430px,100%); min-height:230px; max-height:420px;
+  border:1.5px solid color-mix(in srgb, var(--pencil) 34%, transparent); border-radius:var(--r-card); background:#e8edf4; }
+
+/* the cold→hot ramp is tuned for dark grounds; on the pale snow and fog skies the
+   same hues wash out, so they get pushed back down to a readable contrast */
+.app[data-condition="snow"] .h-temp, .app[data-condition="snow"] .d-lo, .app[data-condition="snow"] .d-hi,
+.app[data-condition="fog"] .h-temp, .app[data-condition="fog"] .h-temp, .app[data-condition="fog"] .d-lo,
+.app[data-condition="fog"] .d-hi{ filter:saturate(1.8) brightness(.68); }
+
+/* ============ states ============ */
+.sk{ border-radius:var(--r-inner); background:linear-gradient(90deg, rgba(255,255,255,.10), rgba(255,255,255,.22), rgba(255,255,255,.10));
+  background-size:200% 100%; animation:shimmer 1.2s linear infinite; }
+@keyframes shimmer{ from{ background-position:120% 0; } to{ background-position:-120% 0; } }
+.err{ margin:0; padding:var(--sp-2) var(--sp-3); border-radius:var(--r-inner); font-size:14px; color:var(--text);
+  background:rgba(239,106,76,.22); border:1.5px solid rgba(239,106,76,.7); }
+.empty{ grid-area:1 / 1 / -1 / -1; align-self:center; justify-self:center; max-width:520px; text-align:center; padding:var(--sp-6); }
+.empty h2{ font-family:var(--font-display); font-weight:600; font-size:32px; letter-spacing:-.02em; margin:0 0 var(--sp-2); }
+.empty p{ margin:0; color:var(--dim); }
+
+/* ============ phone: same four places, one column, scrolling allowed ============ */
+@media (max-width:1023px){
+  .app{ height:auto; min-height:100dvh; padding:var(--sp-4); grid-template-columns:minmax(0,1fr);
+    grid-template-areas:"find" "open" "hero" "rail" "hours"; }
+  .find{ width:100%; justify-self:stretch; }
+  .where{ justify-items:start; text-align:left; }
+  .city{ font-size:30px; }
+  .stats{ gap:0 var(--sp-2); }
+  .d-lab{ display:none; }
+  .sk-legend{ height:57px; }
+}
+
+/* a screen shorter than 900px cannot keep hero, rail and hours in one 900px
+   column without overlapping; the rows fall back to natural height and the page
+   scrolls a little instead. */
+@media (max-height:899px) and (min-width:1024px){
+  .app{ height:auto; min-height:100dvh; grid-template-rows:auto auto auto; }
+}
+
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{ animation:none !important; transition:none !important; scroll-behavior:auto !important; }
+  /* with the animations off, the drops would freeze as short dashes stuck at the
+     top edge and the lightning would sit mid-strike — hide both instead */
+  .flash,.rain{ opacity:0; }
+}
